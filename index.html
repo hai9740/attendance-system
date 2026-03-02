@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>每日考勤</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        .header h1 { font-size: 20px; margin-bottom: 5px; }
+        .header .date { opacity: 0.9; font-size: 14px; }
+        
+        .container { padding: 15px; max-width: 600px; margin: 0 auto; }
+        
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .staff-select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            background: white;
+            margin-bottom: 15px;
+        }
+        
+        .attendance-types {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        
+        .type-btn {
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            background: white;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+        
+        .type-btn.active {
+            border-color: #667eea;
+            background: #f0f3ff;
+            color: #667eea;
+            font-weight: 600;
+        }
+        
+        .type-btn.approved {
+            border-color: #52c41a;
+            background: #f6ffed;
+            color: #52c41a;
+        }
+        
+        .submit-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+        
+        .submit-btn:active { opacity: 0.9; transform: scale(0.98); }
+        
+        .status {
+            text-align: center;
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 15px;
+            display: none;
+        }
+        .status.success { background: #f6ffed; color: #52c41a; display: block; }
+        .status.error { background: #fff2f0; color: #ff4d4f; display: block; }
+        
+        .tabs { display: flex; background: white; border-radius: 10px; padding: 4px; margin-bottom: 15px; }
+        .tab { 
+            flex: 1; 
+            padding: 10px; 
+            text-align: center; 
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .tab.active { background: #667eea; color: white; }
+        
+        .calendar {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+            text-align: center;
+        }
+        
+        .calendar-day {
+            padding: 8px 4px;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+        .calendar-day.header { font-weight: 600; color: #999; }
+        .calendar-day.today { background: #667eea; color: white; }
+        .calendar-day.has-data { background: #e8f5e9; color: #2e7d32; }
+        .calendar-day.missing { background: #ffebee; color: #c62828; }
+        
+        .staff-list { display: flex; flex-direction: column; gap: 8px; }
+        .staff-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            background: #f9f9f9;
+            border-radius: 8px;
+        }
+        .staff-item .name { font-weight: 500; }
+        .staff-item .status { 
+            font-size: 13px; padding: 4px 10px; border-radius: 20px;
+        }
+        .staff-item .status.done { background: #e8f5e9; color: #2e7d32; }
+        .staff-item .status.missing { background: #ffebee; color: #c62828; }
+        
+        .hidden { display: none; }
+        
+        @media (max-width: 400px) {
+            .attendance-types { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📅 每日考勤</h1>
+        <div class="date" id="currentDate"></div>
+    </div>
+    
+    <div class="container">
+        <!-- 打卡卡片 -->
+        <div class="card" id="checkinCard">
+            <div class="card-title">👋 签到</div>
+            
+            <select class="staff-select" id="staffSelect">
+                <option value="">请选择你的名字</option>
+            </select>
+            
+            <div class="attendance-types" id="typeContainer">
+                <div class="type-btn" data-type="上班">🏢 上班打卡</div>
+                <div class="type-btn" data-type="下班">🏠 下班打卡</div>
+                <div class="type-btn" data-type="请假">📝 请假</div>
+                <div class="type-btn" data-type="加班">🌙 加班</div>
+            </div>
+            
+            <button class="submit-btn" onclick="submitAttendance()">提交考勤</button>
+            
+            <div class="status" id="statusMsg"></div>
+        </div>
+        
+        <!-- 查看考勤 -->
+        <div class="card">
+            <div class="tabs">
+                <div class="tab active" onclick="switchTab('today')">今日</div>
+                <div class="tab" onclick="switchTab('week')">本周</div>
+                <div class="tab" onclick="switchTab('calendar')">日历</div>
+            </div>
+            
+            <div id="todayView">
+                <div class="card-title">今日考勤 (最近7天未完成)</div>
+                <div class="staff-list" id="todayList"></div>
+            </div>
+            
+            <div id="weekView" class="hidden">
+                <div class="card-title">本周考勤</div>
+                <div class="staff-list" id="weekList"></div>
+            </div>
+            
+            <div id="calendarView" class="hidden">
+                <div class="card-title" id="calendarTitle"></div>
+                <div class="calendar" id="calendarGrid"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 考勤人员名单 - 在这里修改
+        const STAFF = [
+            '张三', '李四', '王五', '赵六', '钱七', '孙八', '周九', '吴十'
+        ];
+        
+        // 考勤类型
+        let selectedType = '';
+        
+        // 初始化
+        document.getElementById('currentDate').textContent = new Date().toLocaleDateString('zh-CN', { 
+            weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' 
+        });
+        
+        // 初始化员工下拉框
+        const select = document.getElementById('staffSelect');
+        STAFF.forEach(name => {
+            const opt = document.createElement('option');
+            opt.value = name;
+            opt.textContent = name;
+            select.appendChild(opt);
+        });
+        
+        // 选择考勤类型
+        document.querySelectorAll('.type-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                selectedType = btn.dataset.type;
+            });
+        });
+        
+        // 提交考勤
+        function submitAttendance() {
+            const name = document.getElementById('staffSelect').value;
+            const status = document.getElementById('statusMsg');
+            
+            if (!name) {
+                showStatus('请选择你的名字', 'error');
+                return;
+            }
+            if (!selectedType) {
+                showStatus('请选择考勤类型', 'error');
+                return;
+            }
+            
+            // 获取今天日期
+            const today = new Date().toISOString().split('T')[0];
+            
+            // 获取现有数据
+            let data = JSON.parse(localStorage.getItem('attendanceData') || '{}');
+            
+            // 初始化
+            if (!data[today]) data[today] = {};
+            
+            // 记录考勤
+            if (!data[today][name]) data[today][name] = [];
+            data[today][name].push({
+                type: selectedType,
+                time: new Date().toLocaleTimeString('zh-CN')
+            });
+            
+            localStorage.setItem('attendanceData', JSON.stringify(data));
+            
+            showStatus(`✅ ${name} - ${selectedType} 打卡成功！`, 'success');
+            
+            // 刷新显示
+            setTimeout(() => loadTodayAttendance(), 500);
+        }
+        
+        function showStatus(msg, type) {
+            const status = document.getElementById('statusMsg');
+            status.textContent = msg;
+            status.className = 'status ' + type;
+        }
+        
+        // 切换标签
+        let currentTab = 'today';
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            document.getElementById('todayView').classList.add('hidden');
+            document.getElementById('weekView').classList.add('hidden');
+            document.getElementById('calendarView').classList.add('hidden');
+            
+            if (tab === 'today') {
+                document.getElementById('todayView').classList.remove('hidden');
+                loadTodayAttendance();
+            } else if (tab === 'week') {
+                document.getElementById('weekView').classList.remove('hidden');
+                loadWeekAttendance();
+            } else {
+                document.getElementById('calendarView').classList.remove('hidden');
+                loadCalendar();
+            }
+        }
+        
+        // 加载今日考勤（显示7天未完成的）
+        function loadTodayAttendance() {
+            const list = document.getElementById('todayList');
+            const data = JSON.parse(localStorage.getItem('attendanceData') || '{}');
+            const today = new Date().toISOString().split('T')[0];
+            
+            // 检查最近7天
+            let missing = [];
+            for (let i = 0; i < 7; i++) {
+                const d = new Date();
+                d.setDate(d.getDate() - i);
+                const dateStr = d.toISOString().split('T')[0];
+                
+                STAFF.forEach(name => {
+                    if (!data[dateStr] || !data[dateStr][name] || data[dateStr][name].length === 0) {
+                        const daysAgo = i === 0 ? '今天' : (i === 1 ? '昨天' : i + '天前');
+                        missing.push({ name, date: dateStr, daysAgo });
+                    }
+                });
+            }
+            
+            if (missing.length === 0) {
+                list.innerHTML = '<div style="text-align:center;color:#52c41a;padding:20px;">🎉 全部完成！</div>';
+                return;
+            }
+            
+            list.innerHTML = missing.map(m => `
+                <div class="staff-item">
+                    <span class="name">${m.name}</span>
+                    <span class="status missing">${m.daysAgo}未打卡</span>
+                </div>
+            `).join('');
+        }
+        
+        // 加载本周考勤
+        function loadWeekAttendance() {
+            const list = document.getElementById('weekList');
+            const data = JSON.parse(localStorage.getItem('attendanceData') || '{}');
+            
+            // 获取本周日期
+            const today = new Date();
+            const weekStart = new Date(today);
+            weekStart.setDate(today.getDate() - today.getDay());
+            
+            let html = '';
+            STAFF.forEach(name => {
+                let weekData = [];
+                for (let i = 0; i < 7; i++) {
+                    const d = new Date(weekStart);
+                    d.setDate(weekStart.getDate() + i);
+                    const dateStr = d.toISOString().split('T')[0];
+                    const types = data[dateStr]?.[name]?.map(d => d.type) || [];
+                    weekData.push({ date: dateStr, types: types, day: ['日','一','二','三','四','五','六'][i] });
+                }
+                
+                html += `<div class="staff-item" style="flex-direction:column;align-items:flex-start;">
+                    <div class="name" style="margin-bottom:8px;">${name}</div>
+                    <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                        ${weekData.map(w => `
+                            <span style="padding:4px 8px;border-radius:4px;font-size:12px;background:${w.types.length ? '#e8f5e9':'#ffebee'};color:${w.types.length ? '#2e7d32':'#c62828'};">
+                                周${w.day}
+                            </span>
+                        `).join('')}
+                    </div>
+                </div>`;
+            });
+            
+            list.innerHTML = html;
+        }
+        
+        // 加载日历视图
+        function loadCalendar() {
+            const grid = document.getElementById('calendarGrid');
+            const today = new Date();
+            
+            document.getElementById('calendarTitle').textContent = 
+                `${today.getFullYear()}年${today.getMonth() + 1}月`;
+            
+            const year = today.getFullYear();
+            const month = today.getMonth();
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const data = JSON.parse(localStorage.getItem('attendanceData') || '{}');
+            
+            let html = '日一二三四五六'.split('').map(d => 
+                `<div class="calendar-day header">${d}</div>`
+            ).join('');
+            
+            // 空白
+            for (let i = 0; i < firstDay; i++) {
+                html += '<div></div>';
+            }
+            
+            // 日期
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+                const isToday = dateStr === today.toISOString().split('T')[0];
+                
+                // 统计当天考勤
+                let done = 0;
+                STAFF.forEach(name => {
+                    if (data[dateStr]?.[name]?.length) done++;
+                });
+                
+                let cls = 'calendar-day';
+                if (isToday) cls += ' today';
+                else if (done === STAFF.length) cls += ' has-data';
+                else if (done === 0) cls += ' missing';
+                
+                html += `<div class="${cls}">${day}</div>`;
+            }
+            
+            grid.innerHTML = html;
+        }
+        
+        // 初始化加载
+        loadTodayAttendance();
+    </script>
+</body>
+</html>
